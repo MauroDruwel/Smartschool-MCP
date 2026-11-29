@@ -20,6 +20,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `get_messages` reports `unread` correctly: it is now true for a message Smartschool shows as new. It used to pass on the library's `unread` attribute, which carries Smartschool's `<unread>` field; that field holds the same value as `<status>` (0 = new, 1 = read), so read messages came back as unread and new ones as read
+- `get_messages` reads the whole mailbox instead of the first 50 messages: Smartschool's message list stops at 50 and hands out the rest with `continue_messages`, 50 at a time, as the web UI does while the list is scrolled. `total`, `has_more`, `offset`, `sender_filter` and `search_query` now cover every message
 - `get_schedule` and `get_future_tasks` read the planner when the legacy agenda is empty, as it is at schools that moved to the planner: the timetable comes from the `planned-lessons`, `planned-placeholders` and `planned-lesson-cluster-moments` elements, the tasks from `planned-assignments` and `planned-to-dos`. Both results carry `source` (`"agenda"` or `"planner"`); when the planner can't be read, the agenda's result comes back with `planner_error`
 
 ### Changed
