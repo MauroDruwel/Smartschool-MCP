@@ -35,8 +35,7 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from smartschool_mcp.settings import SettingsError, verification_answer
-from smartschool_mcp.guard import (
+from smartschool_mcp.settings import SettingsError, verification_answerfrom smartschool_mcp.guard import (
     MemoryGuardedSession,
     memory_lockout_active,
     memory_lockout_message,
@@ -570,8 +569,8 @@ async def _handle_login_post(
     except SettingsError:
         return _render_login_form(
             pending_id,
-            error="Birth date must be dd-mm-yyyy (or enter your 2FA secret).",            school=school_raw,
-            username=username,
+            error="Birth date must be dd-mm-yyyy (or enter your 2FA secret).",
+            school=school_raw,            username=username,
             mfa=mfa,
         )
 

@@ -41,8 +41,7 @@ def test_env_session_is_ttl_cached() -> None:
         patch("smartschool_mcp.server.env_credentials", return_value="env-creds"),
         patch(
             "smartschool_mcp.server.GuardedSession", return_value="session"
-        ) as mock_ss,    ):
-        first = srv._env_session()
+        ) as mock_ss,    ):        first = srv._env_session()
         second = srv._env_session()
 
     assert first == "session"
@@ -305,15 +304,14 @@ def test_bad_settings_fail_before_any_request(
     ):
         srv._env_session()
 
-    mock_ss.assert_not_called()
-def test_env_session_is_guarded_against_lockout(
+    mock_ss.assert_not_called()def test_env_session_is_guarded_against_lockout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(Path, "home", lambda: tmp_path)
     srv = _reload_server_module()
     srv._env_session.cache_clear()
 
-    with patch("smartschool_mcp.server.EnvCredentials", return_value=None):
+    with patch("smartschool_mcp.server.env_credentials", return_value=None):
         session = srv._env_session()
 
     from smartschool_mcp.guard import GuardedSession, MemoryGuardedSession

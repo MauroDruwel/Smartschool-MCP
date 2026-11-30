@@ -707,8 +707,7 @@ async def test_handle_login_post_refuses_an_unusable_birth_date() -> None:
 
     mock_session.assert_not_called()
     assert response.status_code == 200
-    assert "dd-mm-yyyy" in response.body.decode()
-    @pytest.mark.asyncio
+    assert "dd-mm-yyyy" in response.body.decode()    @pytest.mark.asyncio
     async def test_handle_login_post_refuses_a_locked_out_user(self) -> None:
         """After a rejected password the public form sends nothing for a while."""
         provider = MagicMock()
@@ -748,7 +747,7 @@ async def test_handle_login_post_refuses_an_unusable_birth_date() -> None:
                 "school": "school.smartschool.be",
                 "username": "john",
                 "password": "wrong",
-                "mfa": "",
+                "mfa": "2000-01-01",
             }
         )
         rejected = MagicMock()
