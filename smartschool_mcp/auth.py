@@ -35,12 +35,13 @@ from starlette.requests import Request
 from starlette.responses import HTMLResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from smartschool_mcp.settings import SettingsError, verification_answer
 from smartschool_mcp.guard import (
     MemoryGuardedSession,
     memory_lockout_active,
     memory_lockout_message,
 )
+from smartschool_mcp.settings import SettingsError, verification_answer
+
 _logger = logging.getLogger(__name__)
 
 # ---------------------------------------------------------------------------
@@ -564,13 +565,19 @@ async def _handle_login_post(
         return _render_login_form(
             pending_id,
             error=memory_lockout_message(),
+            school=school_raw,
+            username=username,
+            mfa=mfa,
+        )
+
     # A typo in the birth date must not cost a Smartschool login attempt.
     try:
         answer = verification_answer(mfa)
     except SettingsError:
         return _render_login_form(
             pending_id,
-            error="Birth date must be dd-mm-yyyy (or enter your 2FA secret).",            school=school_raw,
+            error="Birth date must be dd-mm-yyyy (or enter your 2FA secret).",
+            school=school_raw,
             username=username,
             mfa=mfa,
         )

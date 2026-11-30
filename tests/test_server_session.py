@@ -41,7 +41,8 @@ def test_env_session_is_ttl_cached() -> None:
         patch("smartschool_mcp.server.env_credentials", return_value="env-creds"),
         patch(
             "smartschool_mcp.server.GuardedSession", return_value="session"
-        ) as mock_ss,    ):
+        ) as mock_ss,
+    ):
         first = srv._env_session()
         second = srv._env_session()
 
@@ -288,24 +289,6 @@ def test_session_raises_auth_error_when_credentials_not_found() -> None:
     mock_env.assert_not_called()
 
 
-def test_bad_settings_fail_before_any_request(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """A typo in the birth date must not cost a Smartschool login attempt."""
-    srv = _reload_server_module()
-    srv._env_session.cache_clear()
-    monkeypatch.setenv("SMARTSCHOOL_USERNAME", "john.doe")
-    monkeypatch.setenv("SMARTSCHOOL_PASSWORD", "secret")
-    monkeypatch.setenv("SMARTSCHOOL_MAIN_URL", "myschool.smartschool.be")
-    monkeypatch.setenv("SMARTSCHOOL_MFA", "31/02/2012")
-
-    with (
-        patch("smartschool_mcp.server.Smartschool") as mock_ss,
-        pytest.raises(ValueError, match="SMARTSCHOOL_MFA"),
-    ):
-        srv._env_session()
-
-    mock_ss.assert_not_called()
 def test_env_session_is_guarded_against_lockout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -313,7 +296,7 @@ def test_env_session_is_guarded_against_lockout(
     srv = _reload_server_module()
     srv._env_session.cache_clear()
 
-    with patch("smartschool_mcp.server.EnvCredentials", return_value=None):
+    with patch("smartschool_mcp.server.env_credentials", return_value=None):
         session = srv._env_session()
 
     from smartschool_mcp.guard import GuardedSession, MemoryGuardedSession
@@ -336,3 +319,23 @@ def test_app_session_keeps_its_lockout_in_memory(
     from smartschool_mcp.guard import MemoryGuardedSession
 
     assert isinstance(session, MemoryGuardedSession)
+
+
+def test_bad_settings_fail_before_any_request(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A typo in the birth date must not cost a Smartschool login attempt."""
+    srv = _reload_server_module()
+    srv._env_session.cache_clear()
+    monkeypatch.setenv("SMARTSCHOOL_USERNAME", "john.doe")
+    monkeypatch.setenv("SMARTSCHOOL_PASSWORD", "secret")
+    monkeypatch.setenv("SMARTSCHOOL_MAIN_URL", "myschool.smartschool.be")
+    monkeypatch.setenv("SMARTSCHOOL_MFA", "31/02/2012")
+
+    with (
+        patch("smartschool_mcp.server.Smartschool") as mock_ss,
+        pytest.raises(ValueError, match="SMARTSCHOOL_MFA"),
+    ):
+        srv._env_session()
+
+    mock_ss.assert_not_called()
