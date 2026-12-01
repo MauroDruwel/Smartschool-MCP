@@ -45,7 +45,9 @@ from smartschool import (
 from smartschool_mcp import __version__, children, content, prompts
 from smartschool_mcp.guard import GuardedSession, MemoryGuardedSession
 from smartschool_mcp.result_feedback import relax_feedback_attachments
-from smartschool_mcp.settings import env_credentialsFastMCP = MCPServer  # Backward compatibility alias
+from smartschool_mcp.settings import env_credentials
+
+FastMCP = MCPServer  # Backward compatibility alias
 
 # MCP server - tools are registered via @mcp.tool() decorators below
 # The version shows up in the client's server info, so users can tell builds apart.
@@ -100,6 +102,8 @@ def _env_session() -> Smartschool:
     # Settings are validated first (typo must not cost a login attempt),
     # then the guarded session prevents a rejected password from being retried.
     return GuardedSession(env_credentials())
+
+
 # Path segments Smartschool redirects to when a session is not authenticated.
 # Mirrors ``smartschool.Smartschool._is_auth_url`` without depending on a
 # private API.
