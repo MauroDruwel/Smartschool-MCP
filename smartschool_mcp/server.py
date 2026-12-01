@@ -22,7 +22,6 @@ from smartschool import (
     Attachments,
     BoxType,
     Courses,
-    EnvCredentials,
     FolderItem,
     FutureTasks,
     InternetShortcut,
@@ -43,12 +42,29 @@ from smartschool import (
     TopNavCourses,
 )
 
-from smartschool_mcp import content
+from smartschool_mcp import __version__, children, content, prompts
+from smartschool_mcp.guard import GuardedSession, MemoryGuardedSession
+from smartschool_mcp.result_feedback import relax_feedback_attachments
+from smartschool_mcp.settings import env_credentials
 
 FastMCP = MCPServer  # Backward compatibility alias
 
 # MCP server - tools are registered via @mcp.tool() decorators below
-mcp = MCPServer("Smartschool MCP")
+# The version shows up in the client's server info, so users can tell builds apart.
+mcp = MCPServer("Smartschool MCP", version=__version__)
+
+# Some schools send feedback attachments as objects; see result_feedback.py.
+relax_feedback_attachments()
+
+
+@mcp.prompt(description=prompts.DESCRIPTIONS["ochtendbriefing"])
+def ochtendbriefing() -> str:
+    return prompts.OCHTENDBRIEFING
+
+
+@mcp.prompt(description=prompts.DESCRIPTIONS["weekbriefing"])
+def weekbriefing() -> str:
+    return prompts.WEEKBRIEFING
 
 
 class AuthenticationError(RuntimeError):
@@ -83,7 +99,9 @@ def _env_session() -> Smartschool:
     would otherwise reuse one session object for days.  See
     ``_ensure_live_session`` for why an expired cookie is not self-healing.
     """
-    return Smartschool(EnvCredentials())
+    # Settings are validated first (typo must not cost a login attempt),
+    # then the guarded session prevents a rejected password from being retried.
+    return GuardedSession(env_credentials())
 
 
 # Path segments Smartschool redirects to when a session is not authenticated.
@@ -164,7 +182,7 @@ def _cached_app_session(
     if not validated_host:
         raise ValueError("Untrusted or invalid Smartschool host")
 
-    return Smartschool(
+    return MemoryGuardedSession(
         AppCredentials(
             username=username,
             password=password,
@@ -257,6 +275,14 @@ def get_courses() -> list[dict[str, Any]]:
         return [{"error": f"Failed to retrieve courses: {e!s}"}]
 
 
+def _feedback_attachment_ids(result: Any) -> list[str]:
+    """Ids of the files teachers attached to a result's feedback."""
+    ids: list[str] = []
+    for feedback in getattr(result, "feedbacks", None) or []:
+        ids.extend(str(i) for i in getattr(feedback, "attachments", None) or [])
+    return ids
+
+
 @mcp.tool()
 def get_results(
     limit: int = 15,
@@ -319,6 +345,7 @@ def get_results(
                 "published_date": _safe_format_date(result.availability_date),
                 "counts": result.does_count,
                 "feedback": result.feedback[0].text if result.feedback else "",
+                "feedback_attachment_ids": _feedback_attachment_ids(result),
             }
 
             # Fetch central tendencies (average/median) only when requested
@@ -1477,6 +1504,59 @@ def get_learning_path(
         }
     except Exception as e:
         return {"error": f"Failed to retrieve learning path: {e!s}"}
+
+
+@mcp.tool()
+def get_children() -> dict[str, Any]:
+    """
+    List the children linked on Mijn kinderen for this (parent) login.
+
+    Use ``account_id`` with switch_child to change whose planner, results and
+    messages the other tools return; the session stays on the selected child.
+
+    When the user asks for a child that is not in ``children``, that child is
+    not linked on Mijn kinderen and cannot be read from this login. Do not
+    guess an id, and do not ask for a school, address, username or password.
+    A listed child on another school needs no address either: switch_child
+    follows the link and only asks for that child's birth date.
+
+    Returns:
+        Dictionary with ``children`` (account_id, name, first_name,
+        last_name, class_name, is_current), ``current`` (the active user) and
+        ``total``.
+    """
+    try:
+        return children.list_children(_session())
+    except Exception as e:
+        return {"error": f"Failed to retrieve children: {e!s}"}
+
+
+@mcp.tool()
+def switch_child(account_id: str, birth_date: str | None = None) -> dict[str, Any]:
+    """
+    Switch the session to another child linked on Mijn kinderen.
+
+    After a successful switch, get_schedule, get_planned_elements,
+    get_results, get_messages and the other tools follow that child. A child
+    on another school platform is reached through that school's one-time
+    link; that school then asks for the birth date of the child. Pass it as
+    ``birth_date``: it is sent once, never together with the password, and
+    stored once accepted, so it is asked for only the first time.
+
+    Args:
+        account_id: ``account_id`` from get_children.
+        birth_date: Birth date of that child, dd-mm-yyyy. Only needed for a
+            child on another school when switch_child asks for it.
+
+    Returns:
+        Dictionary with ``ok``, the new ``current`` user, ``switched_host``
+        when the child is on another school, and ``saved_birth_date`` when a
+        new birth date was stored.
+    """
+    try:
+        return children.switch(_session(), account_id, birth_date)
+    except Exception as e:
+        return {"error": f"Failed to switch child: {e!s}"}
 
 
 @mcp.tool()
