@@ -27,6 +27,7 @@ De server leest alleen; er wordt niets verstuurd of gewijzigd in Smartschool. Je
 | | For | How |
 |---|---|---|
 | **Claude Desktop extension** (easiest) | Claude Desktop on macOS or Windows | Download `smartschool-mcp-<version>.mcpb` from the latest [release](https://github.com/MauroDruwel/Smartschool-MCP/releases), open it and fill in school, username, password and birth date. No terminal needed. |
+| **ChatGPT Desktop plugin** | ChatGPT Desktop on macOS or Windows | Download `smartschool-chatgpt-<version>.zip` from the latest [release](https://github.com/MauroDruwel/Smartschool-MCP/releases), add it under **Plugins > Add > Upload plugin archive**, then ask *Set up Smartschool* and fill in the private form. Needs [uv](https://docs.astral.sh/uv/). See [the plugin README](plugins/smartschool/README.md). |
 | **PyPI package** | Any MCP client over stdio: Claude Desktop, Claude Code, Cursor, … | `uvx smartschool-mcp` with the four `SMARTSCHOOL_*` settings, see [Quick start](#quick-start--claude-desktop). |
 | **Remote server** | claude.ai and other clients that connect over HTTP | Host it yourself with `--transport streamable-http`, see [Remote / claude.ai](#remote--claudeai). |
 
