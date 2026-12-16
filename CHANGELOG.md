@@ -9,6 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- ChatGPT Desktop plugin (`plugins/smartschool`): every published release gets a `smartschool-chatgpt-<version>.zip` asset, built by the new `chatgpt-plugin.yml` workflow, for Plugins > Add > Upload plugin archive. The archive runs `uvx smartschool-mcp@<version>` from PyPI, pinned to its release. A private in-chat setup form (MCP App, tool `setup_smartschool`) saves school, username, password and verification in the OS keychain (`keyring`), never in chat; `smartschool-mcp setup` does the same in a terminal. Saved settings are used before the `SMARTSCHOOL_*` environment variables, and without either, tools point to the form
 - `docs/portal-api/`: an inventory of the Smartschool website's own calls (method, path, query and body keys; no values) with the `smartschool` class and MCP tool that cover each, a gap list for the library, and a playbook for extending it from a browser capture. `docs/portal-api/raw/` is gitignored
 - The server reports its version (`smartschool_mcp.__version__`) in the MCP server info, so a client such as Claude Desktop can tell which build is running
 - Claude Desktop extension: every published release gets a `smartschool-mcp-<version>.mcpb` asset, built by the new `mcpb.yml` workflow next to the PyPI release. `scripts/build_mcpb.py` bundles the package with the repo's own `pyproject.toml` and `uv.lock`; `manifest.json` lists the tools, and a test keeps that list in step with the server

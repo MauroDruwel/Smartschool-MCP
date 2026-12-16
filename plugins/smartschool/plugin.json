@@ -1,0 +1,31 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "smartschool",
+  "version": "1.0.0",
+  "description": "Read your Smartschool planner, assignments, grades, messages and school documents from ChatGPT Desktop.",
+  "author": {
+    "name": "Smartschool MCP contributors"
+  },
+  "repository": "https://github.com/MauroDruwel/Smartschool-MCP",
+  "license": "MIT",
+  "extensions": {
+    "com.openai": {
+      "requires_local_executor": true,
+      "interface": {
+        "displayName": "Smartschool",
+        "shortDescription": "Your Smartschool, in ChatGPT",
+        "longDescription": "Read your Smartschool planner, assignments, grades, messages, reports and course documents. The MCP server runs locally on your computer.",
+        "developerName": "Smartschool MCP contributors",
+        "category": "Education & Research",
+        "capabilities": ["Read-only", "Interactive"],
+        "logo": "./assets/icon.png",
+        "composerIcon": "./assets/icon.png",
+        "defaultPrompt": [
+          "What is on my Smartschool planner today?",
+          "Which assignments and tests are due this week?",
+          "Do I have new Smartschool messages?"
+        ]
+      }
+    }
+  }
+}
