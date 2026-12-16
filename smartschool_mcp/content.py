@@ -36,7 +36,17 @@ PLANNER_TYPE_LABELS = {
 EMPTY_SLOT_TYPES = frozenset({"planned-placeholders", "planned-lesson-cluster-moments"})
 
 _EXAM_RE = re.compile(
-    r"\b(examens?|exams?|toets(en)?|tests?|proefwerk(en)?|herexamen)\b", re.IGNORECASE
+    r"(?:"
+    r"examen(?:s|periode|rooster|week|dag|stof)?"
+    r"|\bexams?\b"
+    r"|toets(?!vrij)(?:en)?\b"
+    r"|\btoetsweek\b"
+    r"|\btests?\b"
+    r"|proefwerk(?:en)?\b"
+    r"|\brepetities?\b"
+    r"|\boverhoring(?:en)?\b"
+    r")",
+    re.IGNORECASE,
 )
 
 
