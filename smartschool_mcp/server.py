@@ -1137,19 +1137,41 @@ def get_planned_element_details(
         return {"error": f"Failed to retrieve planner element details: {e!s}"}
 
 
+def _download_root() -> Path:
+    """Base directory under which all downloads are contained."""
+    return (Path.home() / "Downloads" / "smartschool").resolve()
+
+
 def _save_download(data: bytes, name: str, save_path: str | None) -> Path:
     """
-    Write a download under *save_path* or ~/Downloads/smartschool/.
+    Write a download under ~/Downloads/smartschool/ (or a subdirectory inside it).
+
+    If *save_path* is given, it must resolve inside ~/Downloads/smartschool/
+    (relative paths are resolved against that directory). Paths escaping it
+    raise ``ValueError``.
 
     The name is reduced to its last path component (no path traversal) and an
     existing file is never overwritten: a counter suffix is added instead
     (``report (1).pdf``).
     """
-    download_dir = (
-        Path(save_path) if save_path else Path.home() / "Downloads" / "smartschool"
-    )
+    base_dir = _download_root()
+    if save_path:
+        candidate = Path(save_path)
+        download_dir = (
+            candidate.resolve()
+            if candidate.is_absolute()
+            else (base_dir / candidate).resolve()
+        )
+        if not download_dir.is_relative_to(base_dir):
+            raise ValueError(
+                f"save_path must stay inside {base_dir} (got {save_path!r})"
+            )
+    else:
+        download_dir = base_dir
     download_dir.mkdir(parents=True, exist_ok=True)
-    file_path = download_dir / (Path(name).name or "download")
+    file_path = (download_dir / (Path(name).name or "download")).resolve()
+    if not file_path.is_relative_to(download_dir):
+        raise ValueError(f"Invalid download filename: {name!r}")
     counter = 1
     stem = file_path.stem
     while file_path.exists():

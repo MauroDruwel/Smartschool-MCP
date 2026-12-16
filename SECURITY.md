@@ -44,14 +44,16 @@ How credentials are handled depends on the transport and mode you run.
 
 - Uses the same environment-variable credentials, 1-hour in-memory session
   cache, and `GuardedSession` behavior as stdio mode.
-- Set `MCP_API_KEY` to a long random secret and pass it as a `Bearer` token in
-  your MCP client configuration.
+- **Fail-closed authentication:** `MCP_API_KEY` is **required** (set it to a
+  long random secret and pass it as a `Bearer` token). The server refuses to
+  start in non-universal HTTP mode without a non-empty `MCP_API_KEY`.
+- **Loopback default:** HTTP transport binds to `127.0.0.1` by default (use
+  `--host` / `MCP_HOST` to override).
+- **DNS-rebinding protection:** `TransportSecuritySettings` is enabled with
+  `enable_dns_rebinding_protection=True` (loopback hosts allowed by default;
+  configure reverse-proxy hostnames via `MCP_ALLOWED_HOSTS` or `--issuer-url`).
 - Always deploy behind HTTPS (TLS-terminating reverse proxy, Cloudflare Tunnel,
   etc.) before exposing beyond `127.0.0.1`.
-- Bind to `127.0.0.1` instead of `0.0.0.0` when running locally:
-  ```bash
-  smartschool-mcp --transport streamable-http --host 127.0.0.1
-  ```
 - `CORSMiddleware` is configured with `allow_origins=["*"]` for MCP client
   compatibility.
 
@@ -89,6 +91,14 @@ password, and verification value (birth date or 2FA secret).
     plaintext Smartschool passwords, birth dates / 2FA secrets in RAM, session
     cookies, and all retrieved Smartschool data (messages, grades, absences,
     student notes, schedules).
+
+### 4. Download path containment (`save_path`)
+
+- All download tools (`download_attachment`, `download_planned_attachment`,
+  `download_course_document`, `download_homepage_image`) confine `save_path`
+  inside `~/Downloads/smartschool/`. Relative paths are resolved against that
+  directory, and any path (including `..` traversal or symlinks) that resolves
+  outside it is rejected.
 
 ## Hosting Recommendations & Operator Risks
 

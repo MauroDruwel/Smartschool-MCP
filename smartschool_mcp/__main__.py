@@ -7,12 +7,13 @@ Supports two transports:
   streamable-http             - for remote MCP clients such as claude.ai
 
 Environment variables (all overridable by CLI flags):
-  MCP_TRANSPORT   stdio | streamable-http  (default: stdio)
-  MCP_HOST        bind address for HTTP    (default: 0.0.0.0)
-  MCP_PORT        port for HTTP            (default: 8000)
-  MCP_API_KEY     optional Bearer token (single-user mode only)
-  MCP_UNIVERSAL   set to 1 to enable universal mode
-  MCP_ISSUER_URL  public URL of the server (required for universal mode)
+  MCP_TRANSPORT     stdio | streamable-http  (default: stdio)
+  MCP_HOST          bind address for HTTP    (default: 127.0.0.1)
+  MCP_PORT          port for HTTP            (default: 8000)
+  MCP_API_KEY       Bearer token (required for single-user HTTP mode)
+  MCP_ALLOWED_HOSTS comma-separated extra Host headers for DNS-rebinding check
+  MCP_UNIVERSAL     set to 1 to enable universal mode
+  MCP_ISSUER_URL    public URL of the server (required for universal mode)
 
 Universal mode (--universal / MCP_UNIVERSAL=1):
   One server instance serves any Smartschool user via OAuth 2.1.
@@ -61,8 +62,8 @@ def main() -> None:
     )
     parser.add_argument(
         "--host",
-        default=os.environ.get("MCP_HOST", "0.0.0.0"),
-        help="Bind host for HTTP transport (default: 0.0.0.0)",
+        default=os.environ.get("MCP_HOST", "127.0.0.1"),
+        help="Bind host for HTTP transport (default: 127.0.0.1)",
     )
     parser.add_argument(
         "--port",
@@ -112,10 +113,27 @@ def _run_http(
     (nginx, Caddy, Traefik, Cloudflare Tunnel, …) so the URL becomes HTTPS.
     Add it to claude.ai under Settings → Integrations → Add custom integration.
     """
+    from urllib.parse import urlparse
+
     import uvicorn
+    from mcp.server.transport_security import TransportSecuritySettings
     from starlette.middleware.cors import CORSMiddleware
 
-    transport_security = None
+    allowed_hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    if issuer_url:
+        public_host = urlparse(issuer_url).netloc
+        if public_host and public_host not in allowed_hosts:
+            allowed_hosts.append(public_host)
+    for item in os.environ.get("MCP_ALLOWED_HOSTS", "").split(","):
+        candidate = item.strip()
+        if candidate and candidate not in allowed_hosts:
+            allowed_hosts.append(candidate)
+
+    transport_security = TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=allowed_hosts,
+    )
+    api_key = ""
 
     if universal:
         if not issuer_url:
@@ -125,15 +143,12 @@ def _run_http(
                 "e.g. https://mcp.example.com"
             )
 
-        from urllib.parse import urlparse
-
         from mcp.server.auth.provider import ProviderTokenVerifier
         from mcp.server.auth.settings import (
             AuthSettings,
             ClientRegistrationOptions,
             RevocationOptions,
         )
-        from mcp.server.transport_security import TransportSecuritySettings
         from pydantic import AnyHttpUrl
 
         from smartschool_mcp.auth import SmartschoolOAuthProvider, login_routes
@@ -154,24 +169,16 @@ def _run_http(
         )
         mcp._custom_starlette_routes.extend(login_routes(provider))
 
-        # Allow the public hostname in addition to loopback addresses so that
-        # requests forwarded by the reverse proxy (with Host: <public-domain>)
-        # pass DNS-rebinding protection instead of getting 421.
-        public_host = urlparse(issuer_url).netloc
-        transport_security = TransportSecuritySettings(
-            enable_dns_rebinding_protection=True,
-            allowed_hosts=["127.0.0.1:*", "localhost:*", "[::1]:*", public_host],
-        )
-
         print("[smartschool-mcp] Universal mode enabled (OAuth 2.1)")
         print(f"[smartschool-mcp] Issuer URL: {issuer_url}")
     else:
-        # Optional Bearer-token guard.  Set MCP_API_KEY to enable.
-        api_key = os.environ.get("MCP_API_KEY")
-        if api_key:
-            print(
-                "[smartschool-mcp] Note: Bearer auth (MCP_API_KEY) only works "
-                "in non-universal mode."
+        # Fail closed: single-user HTTP mode requires a non-empty Bearer token.
+        api_key = os.environ.get("MCP_API_KEY", "").strip()
+        if not api_key:
+            raise SystemExit(
+                "HTTP mode requires MCP_API_KEY to be set (non-universal mode "
+                "refuses to start without authentication). Set MCP_API_KEY to a "
+                "long random secret, or use --universal for OAuth 2.1."
             )
 
     # Build the ASGI app.  In universal mode the OAuth routes, bearer-token
@@ -186,14 +193,11 @@ def _run_http(
     )
 
     if not universal:
-        # Optional static Bearer-token guard for single-user deployments.
-        api_key = os.environ.get("MCP_API_KEY")
-        if api_key:
-            app = _BearerAuthMiddleware(app, api_key)
-            print(
-                "[smartschool-mcp] Bearer auth enabled - "
-                "set Authorization: Bearer <MCP_API_KEY>"
-            )
+        app = _BearerAuthMiddleware(app, api_key)
+        print(
+            "[smartschool-mcp] Bearer auth enabled - "
+            "set Authorization: Bearer <MCP_API_KEY>"
+        )
 
     # CORS is required so browser-based clients (including claude.ai) can read
     # the Mcp-Session-Id header returned during initialisation.
