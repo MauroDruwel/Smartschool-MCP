@@ -113,13 +113,22 @@ def pinned(mcp: dict[str, Any], version: str) -> dict[str, Any]:
     return {**mcp, "mcpServers": {**mcp["mcpServers"], "smartschool": server}}
 
 
-def build(output: Path) -> None:
+def normalize_version(raw: str) -> str:
+    """Strip an optional leading ``v`` from a git tag or version string."""
+    version = raw.strip().lstrip("v")
+    if not version:
+        raise SystemExit("version must not be empty")
+    return version
+
+
+def build(output: Path, *, version: str | None = None) -> None:
     manifest = json.loads((PLUGIN / "plugin.json").read_text(encoding="utf-8"))
     mcp = json.loads((PLUGIN / "mcp.json").read_text(encoding="utf-8"))
     problems = manifest_problems(manifest, mcp)
     if problems:
         raise SystemExit("\n".join(problems))
 
+    resolved_version = normalize_version(version) if version else project_version()
     output.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(PLUGIN.rglob("*")):
@@ -127,15 +136,19 @@ def build(output: Path) -> None:
                 continue  # written below, pinned
             if path.is_file() and not path.is_symlink() and path.name != ".DS_Store":
                 archive.write(path, path.relative_to(PLUGIN))
-        stamped = pinned(mcp, project_version())
+        stamped = pinned(mcp, resolved_version)
         archive.writestr("mcp.json", json.dumps(stamped, indent=2) + "\n")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument(
+        "--version",
+        help="Version or git tag to pin in mcp.json (default: pyproject.toml)",
+    )
     args = parser.parse_args()
-    build(args.output)
+    build(args.output, version=args.version)
 
 
 if __name__ == "__main__":

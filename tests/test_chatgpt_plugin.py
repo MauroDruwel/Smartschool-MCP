@@ -76,3 +76,21 @@ def test_archive_has_the_manifest_at_its_root(tmp_path: Path) -> None:
     assert "skills/smartschool/SKILL.md" in names
     assert "assets/icon.png" in names
     assert not any(name.endswith(".DS_Store") for name in names)
+
+
+def test_build_accepts_explicit_release_tag(tmp_path: Path) -> None:
+    output = tmp_path / "smartschool.zip"
+
+    build_plugin.build(output, version="v0.3.1")
+
+    mcp = json.loads(zipfile.ZipFile(output).read("mcp.json"))
+    assert mcp["mcpServers"]["smartschool"]["args"] == ["smartschool-mcp@0.3.1"]
+
+
+def test_release_workflow_names_asset_from_release_tag() -> None:
+    workflow = (ROOT / ".github" / "workflows" / "chatgpt-plugin.yml").read_text(
+        encoding="utf-8"
+    )
+
+    assert "github.event.release.tag_name" in workflow
+    assert "plugin.json" not in workflow

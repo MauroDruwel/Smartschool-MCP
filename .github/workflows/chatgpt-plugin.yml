@@ -28,18 +28,21 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Resolve plugin version
+      - name: Resolve version
         id: version
         run: |
-          VERSION="$(python3 -c 'import json; print(json.load(open("plugins/smartschool/plugin.json"))["version"])')"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           if [ "${{ github.event_name }}" = "release" ]; then
-            echo "tag=${{ github.event.release.tag_name }}" >> "$GITHUB_OUTPUT"
+            RAW="${{ github.event.release.tag_name }}"
+          else
+            RAW="$(python3 -c 'import scripts.build_chatgpt_plugin as b; print(b.project_version())')"
           fi
+          echo "version=${RAW#v}" >> "$GITHUB_OUTPUT"
+          echo "tag=${RAW}" >> "$GITHUB_OUTPUT"
 
       - name: Build plugin ZIP
         run: |
           python3 scripts/build_chatgpt_plugin.py \
+            --version "${{ steps.version.outputs.version }}" \
             --output "dist/smartschool-chatgpt-${{ steps.version.outputs.version }}.zip"
 
       - uses: actions/upload-artifact@v7
