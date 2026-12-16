@@ -114,6 +114,50 @@ def test_run_http_requires_issuer_url_in_universal_mode(
         entry._run_http("0.0.0.0", 8000, universal=True, issuer_url=None)
 
 
+def test_main_http_defaults_host_to_loopback(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run_http = MagicMock()
+
+    monkeypatch.delenv("MCP_HOST", raising=False)
+    monkeypatch.delenv("MCP_PORT", raising=False)
+    monkeypatch.delenv("MCP_ISSUER_URL", raising=False)
+    monkeypatch.delenv("MCP_UNIVERSAL", raising=False)
+    monkeypatch.setattr(
+        sys, "argv", ["smartschool-mcp", "--transport", "streamable-http"]
+    )
+    monkeypatch.setattr(entry, "_run_http", run_http)
+
+    entry.main()
+
+    run_http.assert_called_once_with(
+        "127.0.0.1",
+        8000,
+        universal=False,
+        issuer_url=None,
+    )
+
+
+def test_run_http_non_universal_requires_api_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.delenv("MCP_API_KEY", raising=False)
+    monkeypatch.setattr("uvicorn.run", MagicMock())
+
+    with pytest.raises(SystemExit, match="MCP_API_KEY"):
+        entry._run_http("127.0.0.1", 8000, universal=False)
+
+
+def test_run_http_non_universal_rejects_blank_api_key(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("MCP_API_KEY", "   ")
+    monkeypatch.setattr("uvicorn.run", MagicMock())
+
+    with pytest.raises(SystemExit, match="MCP_API_KEY"):
+        entry._run_http("127.0.0.1", 8000, universal=False)
+
+
 def test_run_http_non_universal_wraps_bearer_middleware(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -126,6 +170,7 @@ def test_run_http_non_universal_wraps_bearer_middleware(
     run_mock = MagicMock()
 
     monkeypatch.setenv("MCP_API_KEY", "secret-token")
+    monkeypatch.setenv("MCP_ALLOWED_HOSTS", "mcp.example.com")
     monkeypatch.setattr(entry, "mcp", fake_mcp)
     monkeypatch.setattr("uvicorn.run", run_mock)
     monkeypatch.setattr(
@@ -135,12 +180,19 @@ def test_run_http_non_universal_wraps_bearer_middleware(
 
     entry._run_http("127.0.0.1", 8001, universal=False)
 
-    streamable_mock.assert_called_once_with(
-        stateless_http=True,
-        json_response=True,
-        transport_security=None,
-        host="127.0.0.1",
-    )
+    streamable_mock.assert_called_once()
+    call_kwargs = streamable_mock.call_args.kwargs
+    assert call_kwargs["stateless_http"] is True
+    assert call_kwargs["json_response"] is True
+    assert call_kwargs["host"] == "127.0.0.1"
+    ts = call_kwargs["transport_security"]
+    assert ts.enable_dns_rebinding_protection is True
+    assert ts.allowed_hosts == [
+        "127.0.0.1:*",
+        "localhost:*",
+        "[::1]:*",
+        "mcp.example.com",
+    ]
     wrapped_app = run_mock.call_args.args[0]
     assert wrapped_app[0] == "cors"
     assert isinstance(wrapped_app[1], entry._BearerAuthMiddleware)

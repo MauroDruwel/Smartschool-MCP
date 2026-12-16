@@ -109,14 +109,14 @@ export SMARTSCHOOL_USERNAME="..."
 export SMARTSCHOOL_PASSWORD="..."
 export SMARTSCHOOL_MAIN_URL="school.smartschool.be"
 export SMARTSCHOOL_MFA="YYYY-MM-DD"
-export MCP_API_KEY="a-long-random-secret"   # optional but recommended
+export MCP_API_KEY="a-long-random-secret"   # required for single-user HTTP mode
 
-smartschool-mcp --transport streamable-http --host 0.0.0.0 --port 8000
+smartschool-mcp --transport streamable-http --port 8000
 ```
 
 Add to claude.ai → Settings → Integrations:
 - **URL:** `https://your-domain.example.com/mcp`
-- **Authorization header:** `Bearer <your MCP_API_KEY>` (if set)
+- **Authorization header:** `Bearer <your MCP_API_KEY>` (required)
 
 ### Universal mode — OAuth 2.1 login flow
 
@@ -165,9 +165,10 @@ After setting up the tunnel/proxy, your server will be reachable at `https://you
 | Variable | CLI flag | Default | Description |
 |----------|----------|---------|-------------|
 | `MCP_TRANSPORT` | `--transport` | `stdio` | `stdio` or `streamable-http` |
-| `MCP_HOST` | `--host` | `0.0.0.0` | Bind address (HTTP only) |
+| `MCP_HOST` | `--host` | `127.0.0.1` | Bind address (HTTP only) |
 | `MCP_PORT` | `--port` | `8000` | Port (HTTP only) |
-| `MCP_API_KEY` | — | — | Static Bearer token (single-user mode only) |
+| `MCP_API_KEY` | — | — | **Required in single-user HTTP mode.** Static Bearer token |
+| `MCP_ALLOWED_HOSTS` | — | — | Comma-separated extra `Host` headers allowed by DNS-rebinding protection (e.g. `mcp.example.com`) |
 | `MCP_UNIVERSAL` | `--universal` | off | Enable universal mode (set to `1`, `true`, or `yes`) |
 | `MCP_ISSUER_URL` | `--issuer-url` | — | **Required in universal mode.** Public URL of the server, e.g. `https://mcp.example.com` |
 | `SESSION_TTL_SECONDS` | — | `3600` | How long to cache Smartschool sessions (universal mode) |

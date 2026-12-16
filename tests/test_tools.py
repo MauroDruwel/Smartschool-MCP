@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock, patch
 
+import pytest
 from smartschool import Attachment, BoxType
 
 import smartschool_mcp.server as srv
@@ -447,6 +448,31 @@ def test_download_attachment_returns_error_on_exception() -> None:
     with patch("smartschool_mcp.server.Attachments", side_effect=RuntimeError("boom")):
         result = srv.download_attachment(message_id=999, file_id=42)
     assert "error" in result
+
+
+def test_save_download_allows_relative_subdir(tmp_path) -> None:
+    written = srv._save_download(b"data", "notes.pdf", "wiskunde/hoofdstuk1")
+
+    assert written == tmp_path.resolve() / "wiskunde" / "hoofdstuk1" / "notes.pdf"
+    assert written.read_bytes() == b"data"
+
+
+@pytest.mark.parametrize(
+    "bad_path", ["../outside", "../../etc", "/etc", "/tmp/outside"]
+)
+def test_save_download_rejects_path_outside_root(bad_path: str) -> None:
+    with pytest.raises(ValueError, match="save_path must stay inside"):
+        srv._save_download(b"data", "notes.pdf", bad_path)
+
+
+def test_save_download_rejects_symlink_escape(tmp_path) -> None:
+    outside = tmp_path.parent / "outside_target"
+    outside.mkdir(exist_ok=True)
+    escape_link = tmp_path / "escape"
+    escape_link.symlink_to(outside)
+
+    with pytest.raises(ValueError, match="save_path must stay inside"):
+        srv._save_download(b"data", "notes.pdf", "escape")
 
 
 # ── Homepage blocks ───────────────────────────────────────────────────────────
